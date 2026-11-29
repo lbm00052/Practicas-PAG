@@ -43,6 +43,9 @@ namespace PAG {
             // Modelo seleccionado actualmente, por defecto el 0 (el primer modelo)
             int modeloSeleccionado = 0;
 
+            // Luz seleccionada actualmente, por defecto el 0 (la primera luz)
+            int luzSeleccionada = 0;
+
             // Variable para gestionar la ventana de navegación por el sistema de archivos
             ImGui::FileBrowser explorador;
 

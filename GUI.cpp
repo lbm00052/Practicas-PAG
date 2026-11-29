@@ -436,6 +436,105 @@ namespace PAG {
             }
         }
         ImGui::End();
+
+        // VENTANA PARA LA GESTIÓN DE LUCES ==========
+        std::vector<Luz>& luces = Renderer::getInstancia().getLuces();
+
+        ImGui::SetNextWindowPos(ImVec2(750, 10), ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(360, 420), ImGuiCond_Once);
+
+        if (ImGui::Begin("Gestión de Luces")) {
+            ImGui::SetWindowFontScale(1.0f);
+
+            ImGui::Text("Número de luces en escena: %d", (int)luces.size());
+            ImGui::Separator();
+
+            // Botones para añadir o eliminar luces
+            if (ImGui::Button("Añadir Luz")) {
+                luces.push_back(Luz(TipoLuz::PUNTUAL));
+                luzSeleccionada = (int)luces.size() - 1;
+            }
+
+            ImGui::SameLine();
+
+            if (ImGui::Button("Eliminar Luz")) {
+                if (!luces.empty()) {
+                    luces.erase(luces.begin() + luzSeleccionada);
+                    if (luzSeleccionada >= (int)luces.size()) {
+                        luzSeleccionada = std::max(0, (int)luces.size() - 1);
+                    }
+                }
+            }
+
+            ImGui::Spacing();
+
+            if (!luces.empty()) {
+                // Selector de índice de luz activa
+                ImGui::InputInt("Luz Activa", &luzSeleccionada);
+                luzSeleccionada = std::clamp(luzSeleccionada, 0, (int)luces.size() - 1);
+
+                Luz& luzActual = luces[luzSeleccionada];
+
+                ImGui::Separator();
+
+                // Checkbox para encender / apagar la luz
+                bool encendida = luzActual.isEncendida();
+                if (ImGui::Checkbox("Luz Encendida", &encendida)) {
+                    luzActual.setEncendida(encendida);
+                }
+
+                // Selector del Tipo de Luz
+                const char* tiposLuz[] = { "Ambiente", "Puntual", "Direccional", "Foco (Spot)" };
+                int tipoIdx = static_cast<int>(luzActual.getTipo());
+                if (ImGui::Combo("Tipo de Luz", &tipoIdx, tiposLuz, IM_ARRAYSIZE(tiposLuz))) {
+                    luzActual.setTipo(static_cast<TipoLuz>(tipoIdx));
+                }
+
+                ImGui::Separator();
+
+                // Controles dinámicos según el tipo de luz seleccionado
+                TipoLuz tipo = luzActual.getTipo();
+
+                if (tipo == TipoLuz::AMBIENTE) {
+                    ImGui::ColorEdit3("Color Ambiente (Ia)", &luzActual.getIa().x);
+                }
+                else {
+                    // Puntual, Direccional y Foco comparten Id e Is
+                    ImGui::ColorEdit3("Color Difuso (Id)", &luzActual.getId().x);
+                    ImGui::ColorEdit3("Color Especular (Is)", &luzActual.getIs().x);
+                    ImGui::Spacing();
+
+                    // Posición (solo Puntual y Foco)
+                    if (tipo == TipoLuz::PUNTUAL || tipo == TipoLuz::FOCO) {
+                        ImGui::DragFloat3("Posición", &luzActual.getPosicion().x, 0.1f);
+                    }
+
+                    // Dirección (solo Direccional y Foco)
+                    if (tipo == TipoLuz::DIRECCIONAL || tipo == TipoLuz::FOCO) {
+                        ImGui::DragFloat3("Dirección", &luzActual.getDireccion().x, 0.05f);
+                    }
+
+                    // Parámetros del cono (solo Foco)
+                    if (tipo == TipoLuz::FOCO) {
+                        ImGui::Spacing();
+                        float gamma = luzActual.getGamma();
+                        if (ImGui::SliderFloat("Ángulo Apertura (gamma)", &gamma, 1.0f, 89.0f)) {
+                            luzActual.setGamma(gamma);
+                        }
+
+                        float expBordes = luzActual.getExponenteBordes();
+                        if (ImGui::SliderFloat("Suavizado Bordes (s)", &expBordes, 0.0f, 64.0f)) {
+                            luzActual.setExponenteBordes(expBordes);
+                        }
+                    }
+                }
+            } else {
+                luzSeleccionada = 0;
+                ImGui::TextDisabled("No hay luces en la escena.");
+            }
+        }
+        ImGui::End();
+
     }
 
     // Finalización/renderizado de ImGui

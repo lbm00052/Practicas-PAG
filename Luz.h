@@ -28,12 +28,12 @@ namespace PAG {
             glm::vec3 Is = glm::vec3(1.0f, 1.0f, 1.0f); // Especular
 
             // Geometría de la luz (en espacio del mundo)
-            glm::vec3 posicion  = glm::vec3(0.0f, 2.0f, 2.0f);
-            glm::vec3 direccion = glm::vec3(0.0f, -1.0f, -1.0f);
+            glm::vec3 posicion  = glm::vec3(0.0f, 0.0f, 0.0f);
+            glm::vec3 direccion = glm::vec3(0.0f, 0.0f, 0.0f);
 
             // Parámetros exclusivos del foco (Spot light)
-            float gamma = 30.0f;           // Ángulo de apertura en grados
-            float exponenteBordes = 10.0f; // Suavizado de bordes (s)
+            float gamma = 20.0f;           // Ángulo de apertura en grados
+            float exponenteBordes = 50.0f; // Suavizado de bordes (s)
 
         public:
 

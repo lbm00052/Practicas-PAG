@@ -69,6 +69,9 @@ namespace PAG {
 
             float getExponenteBordes() const;
             void setExponenteBordes(float s);
+
+            // Método para obtener y enviar los datos de a luz al shader
+            void aplicar(unsigned int idSP, const glm::mat4& view) const;
     };
 }
 

@@ -102,7 +102,7 @@ namespace PAG {
             std::vector<std::unique_ptr<Modelo>>& getModelos();
 
             // Método para obtener las luces
-            std::vector<Luz>& getLuz();
+            std::vector<Luz>& getLuces();
     };
 }
 

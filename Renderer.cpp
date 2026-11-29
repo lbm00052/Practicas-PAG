@@ -57,49 +57,126 @@ namespace PAG {
         GLint idProjection = glGetUniformLocation(shaderProgram.getId(),"projection");
         GLint idModel = glGetUniformLocation(shaderProgram.getId(),"model");
 
-        // Localizacion del uniform del material
-        GLint idColorDifuso = glGetUniformLocation(idSP,"uColorDifuso");
-
-        // Obtención de los índices de las dos implementaciones de la subrutina en la GPU
-        GLuint idxAlambre = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorAlambre");
-        GLuint idxSolido  = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorSolido");
-
-        // Comprobamos si el shader actual soporta estas subrutinas
-        bool tieneSubrutinas = (idxAlambre != GL_INVALID_INDEX && idxSolido != GL_INVALID_INDEX);
-
         // Enviar las matrices al shader
         glUniformMatrix4fv(idView, 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(idProjection, 1, GL_FALSE, glm::value_ptr(projection));
 
-        // Por cada modelo que se vaya a dibujar
-        for(auto& modelo : modelos) {
-            // Obtiene la matriz de modelado de un modelo
-            glm::mat4 model = modelo->getModelMatrix();
-            // Envia la matriz de ese modelo al shader
-            glUniformMatrix4fv(idModel,1,GL_FALSE,glm::value_ptr(model));
+        // Comprobación de que el shader actual es de iluminación (Práctica 8) o antiguo
+        GLuint idxPuntual = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorPuntual");
+        bool esShaderLuces = (idxPuntual != GL_INVALID_INDEX);
 
-            // Compruba si el fragment shader tiene el uniform para el color difuso
-            if (idColorDifuso != -1) {
-                // Enviar el color difuso del modelo a la GPU
-                const Material& mat = modelo->getMaterial();
-                glUniform3fv(idColorDifuso, 1, glm::value_ptr(mat.difuso));
-            }
+        // Shader con iluminación y subrutinas de luz (multipasada)
+        if (esShaderLuces) {
 
-            // Configura el glPolygonMode y activar la subrutina correspondiente
-            // (en caso de que el shader tenga subrutinas)
-            if (modelo->getModoVisualizacion() == ModoVisualizacion::SOLIDO) {
-                glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-                if (tieneSubrutinas) {
-                    glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxSolido);
-                }
-            } else {
-                glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-                if (tieneSubrutinas) {
-                    glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxAlambre);
+            // Dibujo de los modelos en modo ALAMBRE (una sola pasada)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            GLuint idxAlambre = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorAlambre");
+
+            for (auto& modelo : modelos) {
+                // Por cada modelo, solo actual sobre los que son modo ALAMBRE
+                // Configura el glPolygonMode y activar la subrutina correspondiente
+                if (modelo->getModoVisualizacion() == ModoVisualizacion::ALAMBRE) {
+                    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+                    glUniformMatrix4fv(idModel, 1, GL_FALSE, glm::value_ptr(modelo->getModelMatrix()));
+                    if (idxAlambre != GL_INVALID_INDEX) {
+                        glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxAlambre);
+                    }
+                    modelo->dibujar();
                 }
             }
-            // Dibuja la geometría del modelo en pantalla
-            modelo->dibujar();
+
+            // Rendering multipasada para los modelo modo sólido
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            bool primeraLuz = true; // Empezamos a procesar las luces
+
+            for (const auto& luz : luces) {
+                if (!luz.isEncendida()) continue; // Si la luz no está encendida pasamos
+
+                // La primera luz sobrescribe, las siguientes suman su contribución
+                glBlendFunc(GL_SRC_ALPHA, primeraLuz ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+                primeraLuz = false;
+
+                luz.aplicar(idSP, view); // Se cargan los datos de la luz
+
+                for (auto& modelo : modelos) {
+                    if (modelo->getModoVisualizacion() != ModoVisualizacion::SOLIDO) continue; // Si es modelo modo ALAMBRE pasamos
+
+                    // Envia la matriz de ese modelo al shader
+                    glUniformMatrix4fv(idModel, 1, GL_FALSE, glm::value_ptr(modelo->getModelMatrix()));
+
+                    // Envía los datos del material al shader
+                    const Material& mat = modelo->getMaterial();
+
+                    glUniform3fv(glGetUniformLocation(idSP, "Ka"), 1, glm::value_ptr(mat.ambiente));
+                    glUniform3fv(glGetUniformLocation(idSP, "Kd"), 1, glm::value_ptr(mat.difuso));
+                    glUniform3fv(glGetUniformLocation(idSP, "Ks"), 1, glm::value_ptr(mat.especular));
+                    glUniform1f(glGetUniformLocation(idSP, "shininess"), mat.exponenteEspecular);
+
+                    modelo->dibujar();
+                }
+            }
+
+            // Si no hay luces encendidas, se dibujan los sólidos en negro
+            if (primeraLuz) {
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+                GLuint idxAmbiente = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorAmbiente");
+                if (idxAmbiente != GL_INVALID_INDEX) {
+                    glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxAmbiente);
+                }
+                glUniform3f(glGetUniformLocation(idSP, "Ia"), 0.0f, 0.0f, 0.0f);
+
+                for (auto& modelo : modelos) {
+                    if (modelo->getModoVisualizacion() != ModoVisualizacion::SOLIDO) continue; // Si no es solido continua
+
+                    glUniformMatrix4fv(idModel, 1, GL_FALSE, glm::value_ptr(modelo->getModelMatrix()));
+                    glUniform3f(glGetUniformLocation(idSP, "Ka"), 0.0f, 0.0f, 0.0f);
+                    modelo->dibujar();
+                }
+            }
+
+        // Shader anteriores a la práctica 8
+        } else {
+            // Localizacion del uniform del material
+            GLint idColorDifuso = glGetUniformLocation(idSP,"uColorDifuso");
+
+            // Obtención de los índices de las dos implementaciones de la subrutina en la GPU
+            GLuint idxAlambre = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorAlambre");
+            GLuint idxSolido  = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorSolido");
+
+            // Comprobamos si el shader actual soporta estas subrutinas
+            bool tieneSubrutinas = (idxAlambre != GL_INVALID_INDEX && idxSolido != GL_INVALID_INDEX);
+
+            // Por cada modelo que se vaya a dibujar
+            for(auto& modelo : modelos) {
+                // Obtiene la matriz de modelado de un modelo
+                glm::mat4 model = modelo->getModelMatrix();
+                // Envia la matriz de ese modelo al shader
+                glUniformMatrix4fv(idModel,1,GL_FALSE,glm::value_ptr(model));
+
+                // Compruba si el fragment shader tiene el uniform para el color difuso
+                if (idColorDifuso != -1) {
+                    // Enviar el color difuso del modelo a la GPU
+                    const Material& mat = modelo->getMaterial();
+                    glUniform3fv(idColorDifuso, 1, glm::value_ptr(mat.difuso));
+                }
+
+                // Configura el glPolygonMode y activar la subrutina correspondiente
+                // (en caso de que el shader tenga subrutinas)
+                if (modelo->getModoVisualizacion() == ModoVisualizacion::SOLIDO) {
+                    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+                    if (tieneSubrutinas) {
+                        glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxSolido);
+                    }
+                } else {
+                    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+                    if (tieneSubrutinas) {
+                        glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxAlambre);
+                    }
+                }
+                // Dibuja la geometría del modelo en pantalla
+                modelo->dibujar();
+            }
         }
     }
 
@@ -130,21 +207,44 @@ namespace PAG {
         // Inicializa el color del fondo
         cambiarColor(fondo);
 
+        // Activación del modo de mezcla
+        glEnable(GL_BLEND);
         // Le decimos a OpenGL que tenga en cuenta la profundidad a la hora de dibujar.
-        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_DEPTH_TEST); // Activación del Z-Buffer
+        glDepthFunc(GL_LEQUAL); // Uso de la función "menor o igual"
         // Activa el anti-aliasing
         glEnable(GL_MULTISAMPLE);
 
-        // Luces iniciales de prueba
+        // Luces de ejemplo
+
+        // LUZ AMBIENTE: Iluminación base muy tenue en todas las caras
         Luz luzAmbiente(TipoLuz::AMBIENTE);
-        luzAmbiente.setIa(glm::vec3(0.2f, 0.2f, 0.2f));
+        luzAmbiente.setIa(glm::vec3(0.15f, 0.15f, 0.15f));
         luces.push_back(luzAmbiente);
 
+        // LUZ PUNTUAL (ROJA): Situada frente a la cara +Z
         Luz luzPuntual(TipoLuz::PUNTUAL);
-        luzPuntual.setPosicion(glm::vec3(2.0f, 2.0f, 2.0f));
-        luzPuntual.setId(glm::vec3(0.9f, 0.9f, 0.9f));
-        luzPuntual.setIs(glm::vec3(1.0f, 1.0f, 1.0f));
+        luzPuntual.setPosicion(glm::vec3(0.0f, 0.0f, 3.0f));
+        luzPuntual.setId(glm::vec3(0.9f, 0.1f, 0.1f));
+        luzPuntual.setIs(glm::vec3(1.0f, 0.5f, 0.5f));
         luces.push_back(luzPuntual);
+
+        // LUZ DIRECCIONAL (VERDE): Apunta hacia -X (ilumina la cara derecha +X)
+        Luz luzDireccional(TipoLuz::DIRECCIONAL);
+        luzDireccional.setDireccion(glm::vec3(-1.0f, 0.0f, 0.0f));
+        luzDireccional.setId(glm::vec3(0.1f, 0.9f, 0.1f));
+        luzDireccional.setIs(glm::vec3(0.5f, 1.0f, 0.5f));
+        luces.push_back(luzDireccional);
+
+        // FOCO DE LUZ (AZUL): Situado arriba (+Y) apuntando hacia abajo (-Y)
+        Luz luzFoco(TipoLuz::FOCO);
+        luzFoco.setPosicion(glm::vec3(0.0f, 3.0f, 0.0f));
+        luzFoco.setDireccion(glm::vec3(0.0f, -1.0f, 0.0f));
+        luzFoco.setGamma(20.0f);  // Cono estrecho para ver bien el círculo de luz
+        luzFoco.setExponenteBordes(200.0f);  // Bordes ligeramente suavizados
+        luzFoco.setId(glm::vec3(0.1f, 0.4f, 1.0f));
+        luzFoco.setIs(glm::vec3(0.5f, 0.7f, 1.0f));
+        luces.push_back(luzFoco);
     }
 
     // Método para obtener el color de fondo
@@ -181,7 +281,7 @@ namespace PAG {
         return modelos;
     }
 
-    std::vector<Luz> &Renderer::getLuz() {
+    std::vector<Luz> &Renderer::getLuces() {
         return luces;
     }
 }

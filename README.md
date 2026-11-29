@@ -1,3 +1,73 @@
+# Práctica 8
+
+## Mejoras implementadas en esta práctica
+
+En esta práctica se han implementado las siguientes mejoras:
+
+### Soporte para los cuatro tipos de fuentes luminosas
+
+Para representar y gestionar las distintas fuentes de luces sin perder los parámetros ya configurados al cambiar dinámicamente el tipo de luz, se ha creado una clase `Luz` y un enum `TipoLuz`. Dicha clase almacena:
+
+- El tipo de luz.
+- Si esta se encuentra encendida o no.
+- Los vectores `Ia`, `Id` y `Is` con las intensidades de color ambiente, difuso y especular de la luz (no todos los tipos de luces las usan).
+- Los vectores de posición y dirección de la luz en el espacio (no todos los tipos de luces los usan).
+- Los parámetros `gamma` y `exponenteBordes`(s) exclusivos de la luz tipo foco, para controlar el ángulo de apertura y el suavizado de los bordes.
+
+Además, para evitar que la función de refrescado del `Renderer` sea muy extensa, se ha creado el método `aplicar()` en la clase `Luz` que se encarga de transformar su posición y dirección al espacio de visión, realizando las operaciones necesarias.
+
+Para poder calcular las reflexiones difusa y especular en los shaders, se ha ampliado la clase `Modelo` incorporando un vector de normales y un segundo búfer de vértices independiente (`idVBONormales`) asociado al atributo `location = 1` del Vertex Shader. Se ha optado por mantener una arquitectura de **VBO no entrelazado** para facilitar la adición incremental de nuevos atributos por vértice. Al cargar ficheros `.obj` con Assimp, se utiliza el flag `aiProcess_GenSmoothNormals` para generar automáticamente normales suavizadas si el archivo original no las incluye.
+
+Para procesar los cuatro tipos de luz usando subrutinas se ha creado un nuevo par de shaders:
+
+- **Vertex Shader**: Transforma tanto la posición como la normal de cada vértice al espacio de visión mediante la matriz `modelView = view * model` (aplicando la matriz normal `transpose(inverse(modelView))` para evitar deformaciones al escalar modelos) y los envía al Fragment Shader.
+- **Fragment Shader**: Implementa el modelo de reflexión utilizando la subrutina `fCalcularColor()` con cinco subrutinas:
+  - `colorAlambre()`: mantiene el dibujado en rojo fijo para el modo alambre.
+  - `colorAmbiente()`: calcula únicamente la reflexión ambiental (`Ia * Ka`).
+  - `colorPuntual()`: calcula las componentes difusa y especular a partir de la posición de la luz.
+  - `colorDireccional()`: calcula las componentes difusa y especular a partir de la dirección paralela de la luz (`-lightDirection`).
+  - `colorFoco()`: calcula la iluminación dentro del cono de apertura `spotAngle`, aplicando atenuación suave en los bordes mediante `pow(cosTheta, spotExponent)`.
+
+### Rendering multipasada
+
+Para soportar múltiples fuentes luminosas simultáneas en la escena, se ha adaptado el flujo de renderizado en `Renderer`:
+
+- En `init()` se habilita el modo mezcla (`glEnable(GL_BLEND)`) y se configura la prueba de profundidad a `glDepthFunc(GL_LEQUAL)` para permitir múltiples pasadas sobre la misma geometría.
+- En `refrescar()` se dibujan primero en una sola pasada los modelos en modo **Alambre**. A continuación, para los modelos en modo **Sólido**, se realiza un bucle multipasada recorriendo las luces encendidas: la primera luz utiliza `glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)` para sobrescribir el fondo, mientras que las luces posteriores emplean `glBlendFunc(GL_SRC_ALPHA, GL_ONE)` para sumar aditivamente su iluminación. Si no hay ninguna luz encendida, los modelos sólidos se renderizan en negro.
+- Además, se ha mantenido la retrocompatibilidad comprobando dinámicamente si el *Shader Program* activo dispone de una de las subrutinas de iluminación de esta práctica o si corresponde a una práctica anterior.
+
+### Adición de la interfaz de ImGui para la gestión de luces
+
+Se ha añadido una nueva ventana flotante en `GUI` llamada **"Gestión de Luces"** que permite crear, eliminar, encender/apagar, cambiar el tipo y ajustar en tiempo real todos los parámetros de cada luz, adaptando dinámicamente los controles visibles según el tipo de fuente luminosa seleccionada.
+
+## Manual de Usuario
+
+En este manual se continua el manual de usuario de la práctica anterior:
+
+### 7. Gestión de Luces ("Gestión de Luces")
+
+En la ventana flotante **Gestión de Luces** el usuario puede administrar todas las fuentes luminosas de la escena:
+
+- **Información y Creación/Eliminación:**
+  - Muestra el número total de luces existentes en la escena.
+  - **Añadir Luz:** Crea una nueva luz puntual por defecto y la marca como luz activa.
+  - **Eliminar Luz:** Elimina la luz seleccionada actualmente y reajusta el índice activo de forma segura.
+- **Selección y Estado:**
+  - **Luz Activa:** Selector numérico (`+/-`) para elegir el índice de la luz a configurar.
+  - **Luz Encendida:** Casilla de verificación para activar o desactivar la aportación luminosa de la luz sin eliminarla de la escena.
+  - **Tipo de Luz:** Menú desplegable para alternar entre **Ambiente**, **Puntual**, **Direccional** y **Foco (Spot)**. Al cambiar el tipo se conservan los atributos previos configurados.
+- **Parámetros Específicos según el Tipo:**
+  - **Luz Ambiente**: Permite editar el *Color Ambiente (`Ia`)*.
+  - **Luz Puntual**: Permite editar *Color Difuso (`Id`)*, *Color Especular (`Is`)* y su *Posición* en el espacio del mundo.
+  - **Luz Direccional**: Permite editar *Color Difuso (`Id`)*, *Color Especular (`Is`)* y su vector *Dirección* (desde la fuente hacia la escena).
+  - **Foco (Spot)**: Permite editar *Color Difuso (`Id`)*, *Color Especular (`Is`)*, *Posición*, *Dirección*, el *Ángulo de Apertura (`gamma`)* y el *Suavizado de Bordes (`s`)*.
+
+*(Para visualizar correctamente el efecto de las luces sobre un modelo, este debe encontrarse en modo **Sólido** y ajustar sus coeficientes `Ka`, `Kd`, `Ks` y brillo especular en la pestaña **Material** de la ventana **Gestión de Modelos**).*
+
+## Diagrama UML
+
+![Diagrama de clases UML - Práctica 8](uml_prac8.png)
+
 # Práctica 7
 
 ## Mejoras implementadas en esta práctica

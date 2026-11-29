@@ -26,6 +26,9 @@ namespace PAG{
         if (idVBOColor != 0){
             glDeleteBuffers(1, &idVBOColor);
         }
+        if (idVBONormales != 0){
+            glDeleteBuffers(1, &idVBONormales);
+        }
     }
 
     // Dibuja la geometría del modelo en pantalla
@@ -38,11 +41,15 @@ namespace PAG{
     // Crea un triángulo
     void Modelo::crearTriangulo() {
         vertices.clear();
+        normales.clear();
         indices.clear();
 
         vertices = {-0.5f, -0.5f, 0.0f,
                      0.5f, -0.5f, 0.0f,
                      0.0f,  0.5f, 0.0f};
+        normales = {0.0f, 0.0f, 1.0f,
+                    0.0f, 0.0f, 1.0f,
+                    0.0f, 0.0f, 1.0f};
         indices = {0, 1, 2};
 
         numIndices = indices.size();
@@ -54,7 +61,8 @@ namespace PAG{
      */
     void Modelo::crearModelo() {
 
-        glGenVertexArrays(1, &idVAO); // Crea el VAO
+        // Crea el VAO
+        glGenVertexArrays(1, &idVAO);
         if (idVAO == 0) {
             throw std::runtime_error("[ERROR] No se pudo generar el VAO.");
         }
@@ -63,7 +71,8 @@ namespace PAG{
             throw std::runtime_error("[ERROR] Fallo al hacer glBindVertexArray.");
         }
 
-        glGenBuffers(1, &idVBO); // Crea el VBO
+        // Crea el VBO
+        glGenBuffers(1, &idVBO);
         if (idVBO == 0) {
             throw std::runtime_error("[ERROR] No se pudo generar el VBO.");
         }
@@ -91,7 +100,33 @@ namespace PAG{
             throw std::runtime_error("[ERROR] Fallo en glEnableVertexAttribArray(0).");
         }
 
-        glGenBuffers(1, &idIBO); // Crea el IBO
+        // Crear el VBO de normales
+        glGenBuffers(1, &idVBONormales);
+        if (idVBONormales == 0) {
+            throw std::runtime_error("[ERROR] No se pudo generar el VBO de normales.");
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, idVBONormales); // Activa el VBO
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo al hacer glBindBuffer(GL_ARRAY_BUFFER).");
+        }
+        // Transfiere la info para rellenar el VBO de normales
+        glBufferData(GL_ARRAY_BUFFER, normales.size() * sizeof(float), normales.data(), GL_STATIC_DRAW);
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo al cargar datos en el VBO (glBufferData).");
+        }
+        // Cómo están organizados los datos de un atributo de normal en el VBO activo
+            // normal → location = 1
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo en glVertexAttribPointer.");
+        }
+        glEnableVertexAttribArray(1); // Activa un atributo (en este caso normales) de vértice almacenado en el VAO activo
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo en glEnableVertexAttribArray(1).");
+        }
+
+        // Crea el IBO
+        glGenBuffers(1, &idIBO);
         if (idIBO == 0) {
             throw std::runtime_error("[ERROR] No se pudo generar el IBO.");
         }
@@ -157,10 +192,12 @@ namespace PAG{
 
         // Limpia los vectores
         vertices.clear();
+        normales.clear();
         indices.clear();
         
         Assimp::Importer importer;
-        const aiScene* escena = importer.ReadFile(ruta, aiProcess_Triangulate);
+        // Se piede a assimp que genere normales savizadas si el .obj no las trae
+        const aiScene* escena = importer.ReadFile(ruta, aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_JoinIdenticalVertices);
 
         if (!escena){
             throw std::runtime_error(importer.GetErrorString());
@@ -172,6 +209,17 @@ namespace PAG{
             vertices.push_back(mesh->mVertices[i].x);
             vertices.push_back(mesh->mVertices[i].y);
             vertices.push_back(mesh->mVertices[i].z);
+
+            // Extrae las normales (o las asigna si .obj no tiene)
+            if (mesh->HasNormals()) {
+                normales.push_back(mesh->mNormals[i].x);
+                normales.push_back(mesh->mNormals[i].y);
+                normales.push_back(mesh->mNormals[i].z);
+            } else {
+                normales.push_back(0.0f);
+                normales.push_back(1.0f);
+                normales.push_back(0.0f);
+            }
         }
 
         for(unsigned int i = 0; i < mesh->mNumFaces;i++) {

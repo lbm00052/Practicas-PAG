@@ -23,6 +23,8 @@ add_executable( ${PROJECT_NAME} ${MY_FILES} ${GLAD_FILES} ${IMGUI_FILES}
         Modelo.cpp
         Modelo.h
         imfilebrowser.h
+        Luz.cpp
+        Luz.h
 )
 
 # Indica directorios (adicionales a los por defecto) para buscar includes

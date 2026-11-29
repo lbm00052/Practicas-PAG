@@ -4,6 +4,7 @@
 #include "ShaderProgram.h"
 #include "Camera.h"
 #include "Modelo.h"
+#include "Luz.h"
 #include <vector>
 #include <memory>
 
@@ -53,6 +54,9 @@ namespace PAG {
                 // std::unique_ptr hace gestión automática de memoria
             std::vector<std::unique_ptr<Modelo>> modelos;
 
+            // Luces de la escena
+            std::vector<Luz> luces;
+
         public:
 
             // Destructor
@@ -96,6 +100,9 @@ namespace PAG {
 
             // Método para obtener los modelos
             std::vector<std::unique_ptr<Modelo>>& getModelos();
+
+            // Método para obtener las luces
+            std::vector<Luz>& getLuz();
     };
 }
 

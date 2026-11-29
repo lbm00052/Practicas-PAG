@@ -33,12 +33,13 @@ namespace PAG {
         private:
 
             // Identificadores de la geometría
-            GLuint idVAO = 0;   // Identificador del vertex array object
-            GLuint idVBO = 0;   // Identificador del vertex buffer object
-            GLuint idIBO = 0;   // Identificador del index buffer object
+            GLuint idVAO = 0;           // Identificador del vertex array object
+            GLuint idVBO = 0;           // Identificador del vertex buffer object
+            GLuint idIBO = 0;           // Identificador del index buffer object
 
             // Solo para VBO no entrelazado
-            GLuint idVBOColor = 0; // Identificador del vertex buffer object del color
+            GLuint idVBOColor = 0;      // Identificador del VBO del color
+            GLuint idVBONormales = 0;   // Identificador del VBO de las normales
 
             // Matriz de modelado
             glm::mat4 model = glm::mat4(1.0f);
@@ -54,8 +55,9 @@ namespace PAG {
             // Modo de visualización por defecto (sólido)
             ModoVisualizacion modoVis = ModoVisualizacion::SOLIDO;
 
-            // Vectores para los vertices e indices del objeto
+            // Vectores para los vertices, normales e indices del objeto
             std::vector<float> vertices;
+            std::vector<float> normales;
             std::vector<unsigned int> indices;
             unsigned int numIndices = 0; // Numero de indices
 

@@ -134,6 +134,17 @@ namespace PAG {
         glEnable(GL_DEPTH_TEST);
         // Activa el anti-aliasing
         glEnable(GL_MULTISAMPLE);
+
+        // Luces iniciales de prueba
+        Luz luzAmbiente(TipoLuz::AMBIENTE);
+        luzAmbiente.setIa(glm::vec3(0.2f, 0.2f, 0.2f));
+        luces.push_back(luzAmbiente);
+
+        Luz luzPuntual(TipoLuz::PUNTUAL);
+        luzPuntual.setPosicion(glm::vec3(2.0f, 2.0f, 2.0f));
+        luzPuntual.setId(glm::vec3(0.9f, 0.9f, 0.9f));
+        luzPuntual.setIs(glm::vec3(1.0f, 1.0f, 1.0f));
+        luces.push_back(luzPuntual);
     }
 
     // Método para obtener el color de fondo
@@ -168,5 +179,9 @@ namespace PAG {
 
     std::vector<std::unique_ptr<Modelo>>& Renderer::getModelos(){
         return modelos;
+    }
+
+    std::vector<Luz> &Renderer::getLuz() {
+        return luces;
     }
 }

@@ -171,7 +171,7 @@ int main() {
         modelos.back()->crearTriangulo();
         modelos.back()->actualizarMatrizModelo();
 
-        PAG::Renderer::getInstancia().getShaderProgram().creaShaderProgram("../pag08");
+        PAG::Renderer::getInstancia().getShaderProgram().creaShaderProgram("../pag09");
     } catch (const std::exception& e) {
         PAG::GUI::getInstancia().addMensaje(e.what());
     }

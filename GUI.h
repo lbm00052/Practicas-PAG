@@ -32,6 +32,9 @@ namespace PAG {
             // Ruta de los archivos .obj
             char rutaModelo[256] = "../Modelos/dado.obj";
 
+            // Ruta de las texturas .png
+            char rutaTextura[256] = "../Texturas/dado.png";
+
             // Para los movimientos del ratón
                 // Indica si se está arrastrando el ratón
             bool arrastrando = false;
@@ -46,8 +49,9 @@ namespace PAG {
             // Luz seleccionada actualmente, por defecto el 0 (la primera luz)
             int luzSeleccionada = 0;
 
-            // Variable para gestionar la ventana de navegación por el sistema de archivos
+            // Variables para gestionar las ventanas de navegación por el sistema de archivos
             ImGui::FileBrowser explorador;
+            ImGui::FileBrowser exploradorTexturas;
 
         public:
 

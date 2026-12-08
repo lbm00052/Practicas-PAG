@@ -53,9 +53,12 @@ namespace PAG {
         ImGui_ImplGlfw_InitForOpenGL(window, false);
         ImGui_ImplOpenGL3_Init("#version 430");
 
-        // Inicialización para el explorador de archivos
+        // Inicialización para los exploradores de archivos
         explorador.SetTitle("Seleccionar OBJ"); // Titulo
         explorador.SetTypeFilters({ ".obj" }); // Filtro por extensiones
+
+        exploradorTexturas.SetTitle("Seleccionar Textura PNG");
+        exploradorTexturas.SetTypeFilters({ ".png" });
     }
 
     // Método para añadir los mensajes que se mostrarán en terminal
@@ -417,14 +420,64 @@ namespace PAG {
                         ImGui::Separator();
                         // Selector de Modo de Visualización
                         ImGui::Text("Modo de Visualización:");
-                        int modoActual = (modelo->getModoVisualizacion() == ModoVisualizacion::SOLIDO) ? 0 : 1;
-                        const char* modosNames[] = { "Sólido (Relleno)", "Alambre" };
+                        int modoActual = 0;
+                        if (modelo->getModoVisualizacion() == ModoVisualizacion::ALAMBRE) modoActual = 1;
+                        else if (modelo->getModoVisualizacion() == ModoVisualizacion::TEXTURA) modoActual = 2;
+
+                        const char* modosNames[] = { "Sólido (Relleno)", "Alambre", "Con Textura" };
 
                         if (ImGui::Combo("##ModoVis", &modoActual, modosNames, IM_ARRAYSIZE(modosNames))) {
                             if (modoActual == 0) {
                                 modelo->setModoVisualizacion(ModoVisualizacion::SOLIDO);
-                            } else {
+                            } else if (modoActual == 1) {
                                 modelo->setModoVisualizacion(ModoVisualizacion::ALAMBRE);
+                            } else {
+                                 modelo->setModoVisualizacion(ModoVisualizacion::TEXTURA);
+                            }
+                        }
+
+                        ImGui::Separator();
+                        // Gestión de Textura del Modelo
+                        ImGui::Text("Textura PNG:");
+                        if (modelo->tieneTextura()) {
+                            ImGui::TextWrapped("Activa: %s (%ux%u)",
+                                               modelo->getTextura()->getRuta().c_str(),
+                                               modelo->getTextura()->getAncho(),
+                                               modelo->getTextura()->getAlto());
+                        } else {
+                            ImGui::TextDisabled("Sin textura asignada.");
+                        }
+
+                        ImGui::InputText("##RutaTextura", rutaTextura, sizeof(rutaTextura));
+
+                        if (ImGui::Button("Explorar PNG")) {
+                            exploradorTexturas.Open();
+                        }
+                        exploradorTexturas.Display();
+
+                        if (exploradorTexturas.HasSelected()) {
+                            std::string ruta = exploradorTexturas.GetSelected().string();
+                            try {
+                                auto nuevaTex = std::make_shared<Textura>(ruta);
+                                modelo->setTextura(nuevaTex);
+                                modelo->setModoVisualizacion(ModoVisualizacion::TEXTURA);
+                                addMensaje("Textura cargada: " + ruta);
+                            } catch (const std::exception& e) {
+                                addMensaje(e.what());
+                            }
+                            exploradorTexturas.ClearSelected();
+                        }
+
+                        ImGui::SameLine();
+
+                        if (ImGui::Button("Cargar PNG Manual")) {
+                            try {
+                                auto nuevaTex = std::make_shared<Textura>(rutaTextura);
+                                modelo->setTextura(nuevaTex);
+                                modelo->setModoVisualizacion(ModoVisualizacion::TEXTURA);
+                                addMensaje("Textura cargada: " + std::string(rutaTextura));
+                            } catch (const std::exception& e) {
+                                addMensaje(e.what());
                             }
                         }
                     } else {

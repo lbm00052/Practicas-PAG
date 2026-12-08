@@ -1,3 +1,56 @@
+# Práctica 9
+
+## Mejoras implementadas en esta práctica
+
+En esta práctica se han implementado las siguientes mejoras:
+
+### Carga y gestión de texturas 2D con LodePNG
+
+Para encapsular los recursos de textura en OpenGL, se ha creado la clase `Textura`, que gestiona el identificador `GLuint` generado en la GPU. El proceso de carga realiza los siguientes pasos:
+
+- **Decodificación con LodePNG**: Utiliza `lodepng::decode()` para descomprimir la imagen `.png` desde disco a un búfer de píxeles en formato RGBA.
+- **Inversión vertical de coordenadas**: Dado que el formato PNG almacena el origen `Y = 0` en la esquina superior izquierda y OpenGL sitúa `Y = 0` en la esquina inferior izquierda, se invierten las filas de píxeles mediante `std::memcpy` antes de transferirlas a la GPU.
+- **Configuración de muestreo y mipmaps**: Configura `GL_TEXTURE_WRAP_S` y `GL_TEXTURE_WRAP_T` en modo `GL_REPEAT`, aplica interpolación bilineal/trilineal (`GL_LINEAR_MIPMAP_LINEAR` y `GL_LINEAR`), transfiere los datos con `glTexImage2D()` y genera los niveles de mipmap con `glGenerateMipmap()`.
+
+### Coordenadas de textura y asociación con el material
+
+Se ha ampliado la clase `Modelo` añadiendo un vector `texCoords` y un tercer búfer de vértices independiente (`idVBOTexturas`) asociado al atributo `location = 2` del Vertex Shader, manteniendo la arquitectura de **VBO no entrelazado**.
+
+Al importar ficheros `.obj` mediante Assimp, se extraen las coordenadas del canal principal (`mTextureCoords[0]`), asignando `(0.0, 0.0)` por defecto si la malla carece de mapeado de coordenadas de texturas.
+
+Se ha integrado un puntero inteligente compartido (`std::shared_ptr<Textura>`) dentro de `struct Material` para permitir reutilizar una misma textura entre distintos materiales sin duplicar memoria en la GPU ni provocar liberaciones prematuras al copiar materiales y se ha ampliado el enumerado `ModoVisualizacion` con la opción `TEXTURA`.
+
+### Shaders y gestión dinámica de múltiples subrutinas
+
+Para combinar la selección entre color de material o textura con los cuatro modelos de iluminación existentes, se han implementado los shaders `pag09-vs.glsl` y `pag09-fs.glsl`:
+
+- **Vertex Shader**: Recibe las coordenadas de textura en `location = 2` y las reenvía al Fragment Shader (`vTexCoords`).
+- **Fragment Shader**: Define **dos subrutinas encadenadas**:
+  1. `uniformEleccionColor`: permite elegir entre el color del material y el color de la textura.
+  2. `uMetodoColorElegido`: recibe el `colorBase` devuelto por la primera subrutina y calcula el sombreado según la fuente luminosa activa.
+**Resolución dinámica en `ShaderProgram` y `Renderer`**: Se ha añadido el método `ShaderProgram::seleccionarSubrutinasFS()`, que consulta el número de subrutinas activas, localiza sus posiciones en memoria e índices, y los envía conjuntamente. Asimismo, en `Renderer::refrescar()` se activa la unidad de textura `GL_TEXTURE0` cuando el modelo está en modo `TEXTURA` y dispone de una textura válida, manteniendo la compatibilidad con los shaders de prácticas anteriores.
+
+### Controles de interfaz en ImGui
+
+Se ha ampliado el selector **Modo de Visualización** en la pestaña **Material** de **Gestión de Modelos** para alternar entre **Sólido (Relleno)**, **Alambre** y **Con Textura**. Además, se ha añadido un segundo explorador de archivos (filtrado por `.png`) junto con carga por ruta manual para asignar texturas PNG en tiempo real al modelo activo, mostrando su ruta y resolución actual.
+
+## Manual de Usuario
+
+Continuando con el manual de usuario de la práctica anterior:
+
+### 8. Visualización con Texturas ("Gestión de Modelos" $\rightarrow$ pestaña "Material")
+
+En la pestaña **Material** de la ventana flotante **Gestión de Modelos** se han añadido las siguientes opciones:
+
+- **Modo de Visualización**: Desplegable que permite alternar entre **Sólido (Relleno)** (usa el color difuso `Kd` del material), **Alambre** y **Con Textura** (utiliza la imagen PNG cargada combinada con las luces de la escena).
+- **Textura PNG**: Muestra la ruta y dimensiones (`ancho x alto`) de la textura activa en el modelo seleccionado.
+- **Explorar PNG / Cargar PNG Manual**: Permite seleccionar un fichero `.png` desde el explorador de archivos o escribir su ruta manualmente para aplicarlo al modelo activo y activar automáticamente su visualización texturizada.
+
+## Diagrama UML
+
+![Diagrama de clases UML - Práctica 9](UMLs/uml_prac9.png)
+
+
 # Práctica 8
 
 ## Mejoras implementadas en esta práctica
@@ -66,7 +119,7 @@ En la ventana flotante **Gestión de Luces** el usuario puede administrar todas 
 
 ## Diagrama UML
 
-![Diagrama de clases UML - Práctica 8](uml_prac8.png)
+![Diagrama de clases UML - Práctica 8](UMLs/uml_prac8.png)
 
 # Práctica 7
 

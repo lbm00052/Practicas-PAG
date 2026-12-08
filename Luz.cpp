@@ -75,32 +75,18 @@ namespace PAG {
         exponenteBordes = std::max(0.0f, s);
     }
 
+    std::string Luz::getNombreSubrutina() const {
+        switch (tipo) {
+            case TipoLuz::AMBIENTE:    return "colorAmbiente";
+            case TipoLuz::PUNTUAL:     return "colorPuntual";
+            case TipoLuz::DIRECCIONAL: return "colorDireccional";
+            case TipoLuz::FOCO:        return "colorFoco";
+        }
+        return "colorPuntual";
+    }
+
     // Método para obtener y enviar los datos de a luz al shader
     void Luz::aplicar(unsigned int idSP, const glm::mat4 &view) const {
-        const char* nombreSubrutina = "";
-        switch (tipo) {
-            case TipoLuz::AMBIENTE:
-                nombreSubrutina = "colorAmbiente";
-                break;
-
-            case TipoLuz::PUNTUAL:
-                nombreSubrutina = "colorPuntual";
-                break;
-
-            case TipoLuz::DIRECCIONAL:
-                nombreSubrutina = "colorDireccional";
-                break;
-
-            case TipoLuz::FOCO:
-                nombreSubrutina = "colorFoco";
-                break;
-        }
-
-        GLuint idx = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, nombreSubrutina);
-        if (idx != GL_INVALID_INDEX) {
-            glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idx);
-        }
-
         // Enviamos los datos de color y geometría en espacio de visión
         glUniform3fv(glGetUniformLocation(idSP, "Ia"), 1, glm::value_ptr(Ia));
         glUniform3fv(glGetUniformLocation(idSP, "Id"), 1, glm::value_ptr(Id));

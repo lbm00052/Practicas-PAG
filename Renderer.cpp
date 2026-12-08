@@ -61,6 +61,11 @@ namespace PAG {
         glUniformMatrix4fv(idView, 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(idProjection, 1, GL_FALSE, glm::value_ptr(projection));
 
+        // Comprobación de si tiene más de un shader (Práctica 9)
+        GLint numSubrutinasFS = 0;
+        glGetProgramStageiv(idSP, GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &numSubrutinasFS);
+        bool soportaTexturas = numSubrutinasFS >= 2;
+
         // Comprobación de que el shader actual es de iluminación (Práctica 8) o antiguo
         GLuint idxPuntual = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorPuntual");
         bool esShaderLuces = (idxPuntual != GL_INVALID_INDEX);
@@ -70,7 +75,6 @@ namespace PAG {
 
             // Dibujo de los modelos en modo ALAMBRE (una sola pasada)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            GLuint idxAlambre = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorAlambre");
 
             for (auto& modelo : modelos) {
                 // Por cada modelo, solo actual sobre los que son modo ALAMBRE
@@ -78,8 +82,16 @@ namespace PAG {
                 if (modelo->getModoVisualizacion() == ModoVisualizacion::ALAMBRE) {
                     glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
                     glUniformMatrix4fv(idModel, 1, GL_FALSE, glm::value_ptr(modelo->getModelMatrix()));
-                    if (idxAlambre != GL_INVALID_INDEX) {
-                        glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxAlambre);
+
+                    if (soportaTexturas) {
+                        shaderProgram.seleccionarSubrutinasFS({
+                            {"uniformEleccionColor", "colorMaterial"},
+                            {"uMetodoColorElegido", "colorAlambre"}
+                        });
+                    } else {
+                        shaderProgram.seleccionarSubrutinasFS({
+                            {"uMetodoColorElegido", "colorAlambre"}
+                        });
                     }
                     modelo->dibujar();
                 }
@@ -99,7 +111,7 @@ namespace PAG {
                 luz.aplicar(idSP, view); // Se cargan los datos de la luz
 
                 for (auto& modelo : modelos) {
-                    if (modelo->getModoVisualizacion() != ModoVisualizacion::SOLIDO) continue; // Si es modelo modo ALAMBRE pasamos
+                    if (modelo->getModoVisualizacion() == ModoVisualizacion::ALAMBRE) continue; // Si es modelo modo ALAMBRE pasamos
 
                     // Envia la matriz de ese modelo al shader
                     glUniformMatrix4fv(idModel, 1, GL_FALSE, glm::value_ptr(modelo->getModelMatrix()));
@@ -112,6 +124,22 @@ namespace PAG {
                     glUniform3fv(glGetUniformLocation(idSP, "Ks"), 1, glm::value_ptr(mat.especular));
                     glUniform1f(glGetUniformLocation(idSP, "shininess"), mat.exponenteEspecular);
 
+                    if (soportaTexturas) {
+                        bool usarTex = (modelo->getModoVisualizacion() == ModoVisualizacion::TEXTURA && modelo->tieneTextura());
+                        if (usarTex) {
+                            modelo->getTextura()->activar(0);
+                            glUniform1i(glGetUniformLocation(idSP, "texSampler"), 0);
+                        }
+
+                        shaderProgram.seleccionarSubrutinasFS({
+                            {"uniformEleccionColor", usarTex ? "colorTextura" : "colorMaterial"},
+                            {"uMetodoColorElegido", luz.getNombreSubrutina()}
+                        });
+                    } else {
+                        shaderProgram.seleccionarSubrutinasFS({
+                            {"uMetodoColorElegido", luz.getNombreSubrutina()}
+                        });
+                    }
                     modelo->dibujar();
                 }
             }
@@ -119,18 +147,24 @@ namespace PAG {
             // Si no hay luces encendidas, se dibujan los sólidos en negro
             if (primeraLuz) {
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-                GLuint idxAmbiente = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, "colorAmbiente");
-                if (idxAmbiente != GL_INVALID_INDEX) {
-                    glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxAmbiente);
-                }
                 glUniform3f(glGetUniformLocation(idSP, "Ia"), 0.0f, 0.0f, 0.0f);
 
                 for (auto& modelo : modelos) {
-                    if (modelo->getModoVisualizacion() != ModoVisualizacion::SOLIDO) continue; // Si no es solido continua
+                    if (modelo->getModoVisualizacion() == ModoVisualizacion::ALAMBRE) continue; // Si no es solido continua
 
                     glUniformMatrix4fv(idModel, 1, GL_FALSE, glm::value_ptr(modelo->getModelMatrix()));
                     glUniform3f(glGetUniformLocation(idSP, "Ka"), 0.0f, 0.0f, 0.0f);
+
+                    if (soportaTexturas) {
+                        shaderProgram.seleccionarSubrutinasFS({
+                            {"uniformEleccionColor", "colorMaterial"},
+                            {"uMetodoColorElegido", "colorAmbiente"}
+                        });
+                    } else {
+                        shaderProgram.seleccionarSubrutinasFS({
+                            {"uMetodoColorElegido", "colorAmbiente"}
+                        });
+                    }
                     modelo->dibujar();
                 }
             }
@@ -163,7 +197,7 @@ namespace PAG {
 
                 // Configura el glPolygonMode y activar la subrutina correspondiente
                 // (en caso de que el shader tenga subrutinas)
-                if (modelo->getModoVisualizacion() == ModoVisualizacion::SOLIDO) {
+                if (modelo->getModoVisualizacion() != ModoVisualizacion::ALAMBRE) {
                     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
                     if (tieneSubrutinas) {
                         glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 1, &idxSolido);

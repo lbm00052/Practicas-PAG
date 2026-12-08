@@ -2,6 +2,7 @@
 #define PRACTICA1_SHADERPROGRAM_H
 
 #include <string>
+#include <vector>
 
 namespace PAG {
 
@@ -28,8 +29,11 @@ namespace PAG {
             // Getter del id
             unsigned int getId() const;
 
-            //Método para crear, compilar y enlazar el shader program
+            // Método para crear, compilar y enlazar el shader program
             void creaShaderProgram(const std::string& ruta);
+
+            // Método para configurar una o varias subrutinas del Fragment Shader
+            void seleccionarSubrutinasFS(const std::vector<std::pair<std::string, std::string>>& subrutinas) const;
 
     };
 }

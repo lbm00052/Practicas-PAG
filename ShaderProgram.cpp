@@ -156,4 +156,37 @@ namespace PAG {
 
         }
     }
+
+    // Método para configurar una o varias subrutinas del Fragment Shader
+    void ShaderProgram::seleccionarSubrutinasFS(const std::vector<std::pair<std::string, std::string>>& subrutinas) const {
+
+        // Cuántas subrutinas tiene el shader
+        GLint tam = 0;
+        glGetProgramStageiv(idSP, GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam);
+        if (tam <= 0) return;
+
+        // Si tiene más de una crea un vector para guardar los índices
+        std::vector<GLuint> indices(tam, 0);
+
+        // Recorre la pareja nombreUniform, nombreImplementacion que posen las subrutinas
+        for (const auto& [nombreUniform, nombreImplementacion] : subrutinas) {
+
+            // Adivina en que posición del array tiene que ir la subrutina
+            GLint posUniform = glGetSubroutineUniformLocation(idSP, GL_FRAGMENT_SHADER, nombreUniform.c_str());
+            if (posUniform == -1) {
+                throw std::runtime_error("[ERROR] No se ha podido localizar el uniform de subrutina: " + nombreUniform);
+            }
+
+            // Averigua que identificador le ha puesto la GPU a la función de la subrutina
+            GLuint idxImpl = glGetSubroutineIndex(idSP, GL_FRAGMENT_SHADER, nombreImplementacion.c_str());
+            if (idxImpl == GL_INVALID_INDEX) {
+                throw std::runtime_error("[ERROR] No se ha podido localizar la implementación de subrutina: " + nombreImplementacion);
+            }
+
+            // Coloca el id de la subrutina en su sitio
+            indices[posUniform] = idxImpl;
+        }
+        // Envía la configuración a la GPU
+        glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, tam, indices.data());
+    }
 }

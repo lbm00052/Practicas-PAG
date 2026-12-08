@@ -4,6 +4,8 @@
 #include <glm/glm.hpp>
 #include <glm/mat4x4.hpp>
 #include <string>
+#include <memory>
+#include "Textura.h"
 
 // Aquí no puedo poner el include de glad porque da problemas de
 // dependencias (la biblioteca glad se propagaba a una clase que
@@ -19,11 +21,17 @@ namespace PAG {
         glm::vec3 difuso   = glm::vec3(0.8f, 0.8f, 0.8f);
         glm::vec3 especular= glm::vec3(1.0f, 1.0f, 1.0f);
         float exponenteEspecular = 32.0f;
+        // Textura asociada al material (nullptr si no tiene)
+            // std::shared_ptr, puntero inteligente de propiedad compartida
+            // permite que varios objetos compartan la misma instancia (así
+            // dos objetos pueden tener la misma textura sin tener que cargarlas
+            // varias veces en memoria)
+        std::shared_ptr<Textura> textura = nullptr;
     };
 
-    // Enum para el modo de visualización (sólido o alambre)
+    // Enum para el modo de visualización (sólido, alambre o con textura)
     enum class ModoVisualizacion {
-        SOLIDO, ALAMBRE
+        SOLIDO, ALAMBRE, TEXTURA
     };
 
     /**
@@ -40,6 +48,7 @@ namespace PAG {
             // Solo para VBO no entrelazado
             GLuint idVBOColor = 0;      // Identificador del VBO del color
             GLuint idVBONormales = 0;   // Identificador del VBO de las normales
+            GLuint idVBOTexturas = 0;   // Identificador del VBO de las coordenadas de textura
 
             // Matriz de modelado
             glm::mat4 model = glm::mat4(1.0f);
@@ -58,6 +67,7 @@ namespace PAG {
             // Vectores para los vertices, normales e indices del objeto
             std::vector<float> vertices;
             std::vector<float> normales;
+            std::vector<float> texCoords;
             std::vector<unsigned int> indices;
             unsigned int numIndices = 0; // Numero de indices
 
@@ -90,6 +100,11 @@ namespace PAG {
             // Getter y Setter para el modo de visualización
             ModoVisualizacion getModoVisualizacion() const;
             void setModoVisualizacion(ModoVisualizacion modo);
+
+            // Métodos para la textura del material (getter, setter y bool)
+            void setTextura(std::shared_ptr<Textura> tex);
+            std::shared_ptr<Textura> getTextura() const;
+            bool tieneTextura() const;
 
             // Crea un triángulo
             void crearTriangulo();

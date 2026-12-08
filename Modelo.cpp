@@ -29,6 +29,9 @@ namespace PAG{
         if (idVBONormales != 0){
             glDeleteBuffers(1, &idVBONormales);
         }
+        if (idVBOTexturas != 0) {
+            glDeleteBuffers(1, &idVBOTexturas);
+        }
     }
 
     // Dibuja la geometría del modelo en pantalla
@@ -42,6 +45,7 @@ namespace PAG{
     void Modelo::crearTriangulo() {
         vertices.clear();
         normales.clear();
+        texCoords.clear();
         indices.clear();
 
         vertices = {-0.5f, -0.5f, 0.0f,
@@ -50,6 +54,9 @@ namespace PAG{
         normales = {0.0f, 0.0f, 1.0f,
                     0.0f, 0.0f, 1.0f,
                     0.0f, 0.0f, 1.0f};
+        texCoords = {0.0f, 0.0f,
+                     1.0f, 0.0f,
+                     0.5f, 1.0f};
         indices = {0, 1, 2};
 
         numIndices = indices.size();
@@ -71,7 +78,7 @@ namespace PAG{
             throw std::runtime_error("[ERROR] Fallo al hacer glBindVertexArray.");
         }
 
-        // Crea el VBO
+        // Crea el VBO (location = 0)
         glGenBuffers(1, &idVBO);
         if (idVBO == 0) {
             throw std::runtime_error("[ERROR] No se pudo generar el VBO.");
@@ -100,7 +107,7 @@ namespace PAG{
             throw std::runtime_error("[ERROR] Fallo en glEnableVertexAttribArray(0).");
         }
 
-        // Crear el VBO de normales
+        // Crear el VBO de normales (location = 1)
         glGenBuffers(1, &idVBONormales);
         if (idVBONormales == 0) {
             throw std::runtime_error("[ERROR] No se pudo generar el VBO de normales.");
@@ -123,6 +130,31 @@ namespace PAG{
         glEnableVertexAttribArray(1); // Activa un atributo (en este caso normales) de vértice almacenado en el VAO activo
         if (glGetError() != GL_NO_ERROR) {
             throw std::runtime_error("[ERROR] Fallo en glEnableVertexAttribArray(1).");
+        }
+
+        // Crear el VBO para las coordenadas de la textura (location = 2)
+        glGenBuffers(1, &idVBOTexturas);
+        if (idVBOTexturas == 0) {
+            throw std::runtime_error("[ERROR] No se pudo generar el VBO de coordenadas de textura.");
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, idVBOTexturas);
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo al hacer glBindBuffer(GL_ARRAY_BUFFER) para UVs.");
+        }
+        // Transfiere la info para rellenar el VBO de las coordenadas de textura
+        glBufferData(GL_ARRAY_BUFFER, texCoords.size() * sizeof(float), texCoords.data(), GL_STATIC_DRAW);
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo al cargar datos en el VBO de UVs.");
+        }
+        // Cómo están organizados los datos de un atributo de coordenadas de textura en el VBO activo
+            // cordenadas de textura → location = 2
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo en glVertexAttribPointer(2).");
+        }
+        glEnableVertexAttribArray(2); // Activa un atributo (en este caso las coordenadas de textura) de vértice almacenado en el VAO activo
+        if (glGetError() != GL_NO_ERROR) {
+            throw std::runtime_error("[ERROR] Fallo en glEnableVertexAttribArray(2).");
         }
 
         // Crea el IBO
@@ -193,6 +225,7 @@ namespace PAG{
         // Limpia los vectores
         vertices.clear();
         normales.clear();
+        texCoords.clear();
         indices.clear();
         
         Assimp::Importer importer;
@@ -220,6 +253,15 @@ namespace PAG{
                 normales.push_back(1.0f);
                 normales.push_back(0.0f);
             }
+
+            // Extrae las coordenadas de textura (canal 0) si existen
+            if (mesh->HasTextureCoords(0)) {
+                texCoords.push_back(mesh->mTextureCoords[0][i].x);
+                texCoords.push_back(mesh->mTextureCoords[0][i].y);
+            } else {
+                texCoords.push_back(0.0f);
+                texCoords.push_back(0.0f);
+            }
         }
 
         for(unsigned int i = 0; i < mesh->mNumFaces;i++) {
@@ -231,5 +273,17 @@ namespace PAG{
         }
 
         numIndices = indices.size();
+    }
+
+    void Modelo::setTextura(std::shared_ptr<Textura> tex){
+        material.textura = tex;
+    }
+
+    std::shared_ptr<Textura> Modelo::getTextura() const{
+        return material.textura;
+    }
+
+    bool Modelo::tieneTextura() const{
+        return material.textura != nullptr && material.textura->getId() != 0;
     }
 }
